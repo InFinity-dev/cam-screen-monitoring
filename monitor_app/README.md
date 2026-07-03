@@ -23,6 +23,11 @@ monitor_app/
   config.json         # 설정 파일
   requirements.txt
   README.md
+  run_gui.bat         # (Windows) GUI 버전 더블클릭 실행
+  run_gui.vbs         # (Windows) GUI 버전을 콘솔 창 없이 실행
+  run_cli.bat         # (Windows) CLI 버전 더블클릭 실행
+  run_gui.command     # (macOS) GUI 버전 더블클릭 실행
+  run_cli.command     # (macOS) CLI 버전 더블클릭 실행
 ```
 
 ## 1. 설치 방법
@@ -249,3 +254,61 @@ pyinstaller --noconfirm --onefile --console --name MonitorAppCLI main.py
 빌드 후 `dist/` 폴더의 실행 파일과 함께 `config.json`, `notify.wav`를 같은 폴더에
 두어야 합니다(코드에서 실행 파일 기준 상대 경로로 찾습니다). PySide6/OpenCV는
 용량이 크므로(수백 MB) 빌드 시간이 다소 걸릴 수 있습니다.
+
+## 14. 바탕화면 바로가기로 실행 (Windows, Python/venv가 이미 설치된 경우)
+
+대상 PC에 이미 `venv`가 만들어져 있고 `pip install -r requirements.txt`까지
+끝난 상태라면, PyInstaller 없이 바로가기만으로 일반 사용자가 더블클릭으로
+실행하게 만들 수 있습니다. `monitor_app` 폴더에 아래 launcher 파일들이
+포함되어 있습니다.
+
+| 파일 | 용도 |
+|---|---|
+| `run_gui.bat` | GUI 버전을 `pythonw.exe`로 실행 (콘솔 창 없음, 더블클릭 시 잠깐 깜빡일 수 있음) |
+| `run_gui.vbs` | `run_gui.bat`을 완전히 숨김 상태로 실행 (깜빡임 없음, 바로가기용으로 권장) |
+| `run_cli.bat` | CLI 버전을 콘솔 창과 함께 실행 (오류 발생 시 창이 바로 닫히지 않도록 `pause` 포함) |
+
+**바탕화면 바로가기 만드는 방법**
+
+1. 파일 탐색기에서 `monitor_app\run_gui.vbs`(또는 `run_gui.bat`)를 마우스 오른쪽 클릭합니다.
+2. `보내기` → `바탕 화면에 바로 가기 만들기`를 선택합니다.
+3. 생성된 바로가기 이름을 원하는 대로 바꿉니다 (예: "화면 감시 앱").
+4. (선택) 바로가기 우클릭 → `속성` → `아이콘 변경`으로 원하는 아이콘(.ico)을 지정할 수 있습니다.
+
+이후 일반 사용자는 이 바탕화면 아이콘을 더블클릭하기만 하면 GUI 앱이 바로
+실행됩니다. `venv` 경로나 Python 설치 여부를 신경 쓸 필요가 없습니다.
+
+`run_gui.bat`/`run_cli.bat`은 `venv\Scripts\python(w).exe`가 없으면 오류
+메시지를 띄우고 종료하므로, 새 PC에 배포할 때는 먼저 "1. 설치 방법"대로
+`venv` 생성과 `pip install`을 한 번 해두어야 합니다.
+
+## 15. macOS에서 더블클릭 실행
+
+macOS에서도 Windows의 `.bat`와 같은 역할을 하는 `.command` 스크립트를 제공합니다
+(대상 Mac에 `venv` 생성 + `pip install -r requirements.txt`가 이미 되어 있다는
+전제입니다).
+
+| 파일 | 용도 |
+|---|---|
+| `run_gui.command` | GUI 버전 실행 |
+| `run_cli.command` | CLI + OpenCV preview 버전 실행 |
+
+Finder에서 더블클릭하면 Terminal 창이 열리며 스크립트가 실행됩니다
+(macOS는 Windows의 `pythonw`처럼 콘솔을 완전히 숨기는 표준 방법이 없어서,
+`.command`는 항상 Terminal 창과 함께 뜹니다). `venv/bin/python`을 직접
+호출하므로 `python` 커맨드에 다른 alias가 걸려 있어도 영향받지 않습니다.
+
+**사용 방법**
+
+1. 두 파일 모두 이미 실행 권한이 부여되어 있습니다(`chmod +x` 완료).
+2. Finder에서 `run_gui.command`를 더블클릭합니다.
+3. 처음 실행 시 macOS Gatekeeper가 "확인되지 않은 개발자" 경고를 띄우면,
+   파일을 마우스 오른쪽 클릭 → `열기`를 선택한 뒤 다시 한번 `열기`를 눌러
+   실행을 허용합니다. 이후에는 더블클릭만으로 바로 실행됩니다.
+4. Dock이나 바탕화면에 자주 쓰는 형태로 두고 싶다면, `run_gui.command`를
+   마우스 오른쪽 클릭 → `Alias 만들기`로 바로가기를 만들어 원하는 위치로
+   옮기면 됩니다.
+
+완전히 콘솔 창 없이(GUI 앱처럼) 실행하고 싶다면, PyInstaller에 `--windowed`
+옵션을 준 macOS `.app` 번들로 패키징하는 방법도 있습니다(섹션 13 참고, 다만
+macOS용 `.app`은 별도로 macOS 환경에서 빌드해야 합니다).
