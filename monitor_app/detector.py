@@ -166,11 +166,13 @@ class ChangeDetector:
 
         if self.state != self.STATE_IDLE:
             if change_detected_this_frame:
-                self.consecutive_change_count += 1
-                if (self.consecutive_change_count >= self.stable_frames_required
-                        and self.state != self.STATE_DONE_DETECTED):
-                    self.state = self.STATE_DONE_DETECTED
-                    newly_detected = True
+                # 이미 DONE으로 latch된 뒤에는 더 셀 필요가 없다 (baseline 복귀 전까지
+                # 무한히 커지는 것을 방지 - 판정에는 영향 없지만 debug 표시가 왜곡됨).
+                if self.state != self.STATE_DONE_DETECTED:
+                    self.consecutive_change_count += 1
+                    if self.consecutive_change_count >= self.stable_frames_required:
+                        self.state = self.STATE_DONE_DETECTED
+                        newly_detected = True
             else:
                 self.consecutive_change_count = 0
                 if self.state == self.STATE_DONE_DETECTED:
