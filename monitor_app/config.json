@@ -1,0 +1,17 @@
+{
+  "camera_index": 0,
+  "frame_width": 1280,
+  "frame_height": 720,
+  "fps": 30,
+  "roi": {
+    "x": 367,
+    "y": 197,
+    "w": 557,
+    "h": 389
+  },
+  "diff_threshold": 30.0,
+  "brightness_threshold": 25.0,
+  "color_threshold": 35.0,
+  "stable_frames_required": 10,
+  "show_debug": true
+}
