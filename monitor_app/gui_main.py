@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         self.show_debug = self.config.get("show_debug", True)
         self.monitoring = False
         self.last_frame = None
+        self.last_done_time = None
 
         # 비디오 위젯에 실제로 그려지는 pixmap의 배율/오프셋 (창 크기 조절 시 갱신됨).
         # ROI 드래그 좌표를 실제 카메라 해상도 좌표로 되돌릴 때 사용한다.
@@ -207,8 +208,11 @@ class MainWindow(QMainWindow):
         self.lbl_state = QLabel("state: IDLE")
         self.lbl_metrics = QLabel("")
         self.lbl_metrics.setWordWrap(True)
+        self.lbl_last_done = QLabel("Last completion: -")
+        self.lbl_last_done.setWordWrap(True)
         status_layout.addWidget(self.lbl_state)
         status_layout.addWidget(self.lbl_metrics)
+        status_layout.addWidget(self.lbl_last_done)
         panel.addWidget(status_group)
 
         debug_group = QGroupBox("ROI Debug")
@@ -245,7 +249,9 @@ class MainWindow(QMainWindow):
             if self.monitoring and self.detector.has_baseline():
                 newly_detected, metrics = self.detector.update(roi_crop)
                 if newly_detected:
-                    self.notifier.notify_done("모니터링 중이던 작업이 완료된 것으로 감지되었습니다.")
+                    self.last_done_time = self.notifier.notify_done(
+                        "모니터링 중이던 작업이 완료된 것으로 감지되었습니다.")
+                    self.lbl_last_done.setText(f"Last completion: {self.last_done_time}")
 
             if self.show_debug and roi_crop.size > 0:
                 self._update_roi_debug_label(roi_crop)

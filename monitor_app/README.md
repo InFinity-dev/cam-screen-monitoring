@@ -219,7 +219,25 @@ CLI 버전의 preview window debug 표시(기본 켜짐, `d` 키로 토글) 또�
 대체되며, 콘솔에 안내 메시지가 출력됩니다. 알림음을 바꾸고 싶으면 `monitor_app/notify.wav` 파일을
 원하는 소리 파일로 교체하면 됩니다.
 
-## 12. 테스트 절차 (권장)
+## 12. 완료 시점 타임스탬프
+
+DONE이 감지되면 그 시점의 타임스탬프(`YYYY-MM-DD HH:MM:SS`)가 함께 기록됩니다.
+
+- **터미널**: `[DONE]` 메시지에 타임스탬프가 함께 출력됩니다.
+  ```
+  ==================================================
+  [DONE] 2026-07-03 17:11:51
+  모니터링 중이던 작업이 완료된 것으로 감지되었습니다.
+  ==================================================
+  ```
+- **CLI preview 창**: debug 표시가 켜져 있으면 "last DONE at: ..." 줄로 가장 최근 완료
+  시각이 표시됩니다(다음 완료가 감지되기 전까지 유지).
+- **GUI**: "Status" 패널의 "Last completion: ..." 라벨에 가장 최근 완료 시각이 표시됩니다.
+- Windows toast 알림에도 동일한 타임스탬프가 포함됩니다.
+
+이 타임스탬프는 앱을 재시작하면 초기화되며, 별도 로그 파일로 저장되지는 않습니다.
+
+## 13. 테스트 절차 (권장)
 
 1. `python main.py` 실행 후 카메라가 정상적으로 열리는지 확인합니다.
    (오류 발생 시 `camera_index`를 바꿔가며 재시도)
@@ -229,15 +247,16 @@ CLI 버전의 preview window debug 표시(기본 켜짐, `d` 키로 토글) 또�
 4. debug 표시를 켠 상태(`d`)에서 진행 창을 수동으로 닫거나 이동시켜
    `mean_abs_diff` / `brightness_diff` / `color_distance` 값이 threshold를
    넘는지, `stable_count`가 올라가는지 확인합니다.
-5. `stable_frames_required`에 도달하면 콘솔에 `[DONE]` 메시지가 출력되고,
-   `notify.wav` 사운드가 재생되며(Windows는 toast도 표시), preview 화면에 `DONE` 텍스트가
-   표시되는지 확인합니다.
+5. `stable_frames_required`에 도달하면 콘솔에 타임스탬프와 함께 `[DONE]` 메시지가
+   출력되고, `notify.wav` 사운드가 재생되며(Windows는 toast도 표시), preview 화면에
+   `DONE` 텍스트와 "last DONE at: ..." 시각이 표시되는지 확인합니다(GUI 버전은
+   "Status" 패널의 "Last completion: ..." 라벨로 동일하게 확인).
 6. `a` 키를 눌러 즉시 알림을 확인하거나, 진행 창을 다시 띄워 화면을 baseline과
    같은 상태로 되돌려 ACK 없이 자동으로 `MONITORING`으로 돌아오는지 확인합니다.
 7. 진행 창을 다시 띄운 뒤 `s` 키로 재시작하여(또는 `b`로 원하는 시점의 baseline을 미리
    지정한 뒤 `s`로 시작하여) 반복 테스트하고, 오탐/미탐 여부에 따라 threshold 값을 조정합니다.
 
-## 13. exe 패키징 (선택, Windows)
+## 14. exe 패키징 (선택, Windows)
 
 Windows에서 Python 설치 없이 배포하고 싶다면 PyInstaller로 단일 실행 파일을 만들 수 있습니다.
 
@@ -255,7 +274,7 @@ pyinstaller --noconfirm --onefile --console --name MonitorAppCLI main.py
 두어야 합니다(코드에서 실행 파일 기준 상대 경로로 찾습니다). PySide6/OpenCV는
 용량이 크므로(수백 MB) 빌드 시간이 다소 걸릴 수 있습니다.
 
-## 14. 바탕화면 바로가기로 실행 (Windows, Python/venv가 이미 설치된 경우)
+## 15. 바탕화면 바로가기로 실행 (Windows, Python/venv가 이미 설치된 경우)
 
 대상 PC에 이미 `venv`가 만들어져 있고 `pip install -r requirements.txt`까지
 끝난 상태라면, PyInstaller 없이 바로가기만으로 일반 사용자가 더블클릭으로
@@ -282,7 +301,7 @@ pyinstaller --noconfirm --onefile --console --name MonitorAppCLI main.py
 메시지를 띄우고 종료하므로, 새 PC에 배포할 때는 먼저 "1. 설치 방법"대로
 `venv` 생성과 `pip install`을 한 번 해두어야 합니다.
 
-## 15. macOS에서 더블클릭 실행
+## 16. macOS에서 더블클릭 실행
 
 macOS에서도 Windows의 `.bat`와 같은 역할을 하는 `.command` 스크립트를 제공합니다
 (대상 Mac에 `venv` 생성 + `pip install -r requirements.txt`가 이미 되어 있다는
@@ -310,5 +329,5 @@ Finder에서 더블클릭하면 Terminal 창이 열리며 스크립트가 실행
    옮기면 됩니다.
 
 완전히 콘솔 창 없이(GUI 앱처럼) 실행하고 싶다면, PyInstaller에 `--windowed`
-옵션을 준 macOS `.app` 번들로 패키징하는 방법도 있습니다(섹션 13 참고, 다만
+옵션을 준 macOS `.app` 번들로 패키징하는 방법도 있습니다(섹션 14 참고, 다만
 macOS용 `.app`은 별도로 macOS 환경에서 빌드해야 합니다).

@@ -4,6 +4,7 @@ import os
 import platform
 import subprocess
 import sys
+from datetime import datetime
 
 from config import app_dir
 
@@ -33,14 +34,21 @@ class Notifier:
                 self._toaster = None
 
     def notify_done(self, message="작업이 완료되었습니다."):
-        """작업 완료 알림을 콘솔/사운드/toast로 전송한다. 각 채널은 실패해도 다른 채널에 영향 없음."""
-        self._notify_console(message)
-        self._notify_sound()
-        self._notify_toast(message)
+        """작업 완료 알림을 콘솔/사운드/toast로 전송한다. 각 채널은 실패해도 다른 채널에 영향 없음.
 
-    def _notify_console(self, message):
+        return: 완료로 판정된 시점의 타임스탬프 문자열("%Y-%m-%d %H:%M:%S").
+                호출자(main.py/gui_main.py)가 화면에 동일한 타임스탬프를 표시할 때 재사용한다.
+        """
+        timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        self._notify_console(message, timestamp)
+        self._notify_sound()
+        self._notify_toast(message, timestamp)
+        return timestamp
+
+    def _notify_console(self, message, timestamp):
         print("=" * 50)
-        print(f"[DONE] {message}")
+        print(f"[DONE] {timestamp}")
+        print(message)
         print("=" * 50)
 
     def _notify_sound(self):
@@ -94,7 +102,7 @@ class Notifier:
         except Exception as e:
             print(f"[notifier] 사운드 알림 실패: {e}")
 
-    def _notify_toast(self, message):
+    def _notify_toast(self, message, timestamp):
         if not self.is_windows:
             return
         if self._toaster is None:
@@ -103,7 +111,7 @@ class Notifier:
         try:
             self._toaster.show_toast(
                 "작업 완료 감지",
-                message,
+                f"{timestamp}\n{message}",
                 duration=5,
                 threaded=True,
             )

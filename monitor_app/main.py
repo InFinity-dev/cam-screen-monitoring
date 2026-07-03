@@ -39,6 +39,7 @@ class App:
         )
 
         self.monitoring = False
+        self.last_done_time = None
 
     def start(self):
         try:
@@ -139,6 +140,9 @@ class App:
         elif not self.detector.has_baseline():
             lines.append("no baseline: press 'b' to save")
 
+        if self.last_done_time:
+            lines.append(f"last DONE at: {self.last_done_time}")
+
         y = 20
         for line in lines:
             cv2.putText(display, line, (10, y), cv2.FONT_HERSHEY_SIMPLEX,
@@ -206,7 +210,7 @@ class App:
             print("[main] 확인할 완료 알림이 없습니다.")
 
     def _on_done_detected(self):
-        self.notifier.notify_done("모니터링 중이던 작업이 완료된 것으로 감지되었습니다.")
+        self.last_done_time = self.notifier.notify_done("모니터링 중이던 작업이 완료된 것으로 감지되었습니다.")
 
 
 def main():
