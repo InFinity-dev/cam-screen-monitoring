@@ -1,2 +1,1 @@
-# cam-screen-monitoring
-# cam-screen-monitoring
+카메라 피드를 사용하여, 모니터를 촬영. 모니터의 특정 ROI상에서 Threshold를 넘는 변화가 있을 경우 사용자에게 알림을 전송.
