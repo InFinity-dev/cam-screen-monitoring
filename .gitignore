@@ -21,3 +21,7 @@ dist/
 
 # OS
 .DS_Store
+
+# Baseline Info
+baseline_meta.json
+baseline_roi.png
