@@ -25,3 +25,6 @@ dist/
 # Baseline Info
 baseline_meta.json
 baseline_roi.png
+
+# Notification account credentials (Telegram bot token, Slack webhook URL 등)
+notify_config.json

@@ -18,9 +18,10 @@ monitor_app/
   camera.py         # USB 카메라 초기화 및 프레임 읽기
   roi.py            # ROI 선택/저장/불러오기
   detector.py        # baseline 저장, 변화량 계산, 완료 판정
-  notifier.py        # 콘솔/사운드/Windows toast 알림
-  config.py          # config.json 로드/저장
+  notifier.py        # 콘솔/사운드/Windows toast/텔레그램/Slack 알림
+  config.py          # config.json / notify_config.json 로드/저장
   config.json         # 설정 파일
+  notify_config.json  # 텔레그램/Slack 연동 자격증명 (git에 커밋되지 않음, 최초 실행 시 자동 생성)
   requirements.txt
   README.md
   run_gui.bat         # (Windows) GUI 버전 더블클릭 실행
@@ -237,7 +238,110 @@ DONE이 감지되면 그 시점의 타임스탬프(`YYYY-MM-DD HH:MM:SS`)가 함
 
 이 타임스탬프는 앱을 재시작하면 초기화되며, 별도 로그 파일로 저장되지는 않습니다.
 
-## 13. 테스트 절차 (권장)
+## 13. 텔레그램 / Slack 알림 연동
+
+DONE 감지 시 콘솔/사운드/toast 외에 텔레그램 또는 Slack으로도 알림을 보낼 수 있습니다.
+연동 자격증명(Bot Token, Webhook URL 등)은 `config.json`이 아닌 별도 파일
+`notify_config.json`에 저장되며, 이 파일은 `.gitignore`에 등록되어 있어 git에
+커밋되지 않습니다. GUI 버전(`gui_main.py`)의 "Notifications (Telegram / Slack)"
+패널에서 설정합니다(CLI 버전은 설정 UI가 없으므로 GUI로 먼저 설정해두면 CLI
+실행 시에도 동일하게 적용됩니다). 두 채널은 서로 독립적이며 동시에 켜둘 수 있습니다.
+
+### 13-1. 텔레그램 연동 가이드
+
+**1단계. 봇 생성 및 Bot Token 발급**
+
+1. 텔레그램 앱에서 `@BotFather`를 검색해 대화를 시작합니다.
+2. `/newbot` 명령을 보냅니다.
+3. 안내에 따라 봇 이름(예: `Monitoring Alert Bot`)과 사용자이름(반드시 `bot`으로 끝나야 함,
+   예: `monitoring_alert_bot`)을 순서대로 입력합니다.
+4. 생성이 완료되면 BotFather가 다음과 같은 형태의 **Bot Token**을 보내줍니다.
+   ```
+   123456789:AAExampleTokenStringDoNotShare
+   ```
+   이 문자열 전체를 복사해둡니다.
+
+**2단계. 알림받을 대화 시작하기**
+
+텔레그램 봇은 보안상 사용자가 먼저 말을 걸어야만 그 사용자/그룹에게 메시지를
+보낼 수 있습니다. 알림을 받을 대상에 따라 아래 중 하나를 진행합니다.
+
+- **개인 알림**: 방금 만든 봇을 검색해 대화방에 들어가서 아무 메시지(예: `hi`)나 보냅니다.
+- **그룹 알림**: 봇을 원하는 그룹에 멤버로 초대한 뒤, 그룹 채팅에 아무 메시지나 보냅니다.
+
+**3단계. Chat ID 확인**
+
+1. 브라우저 주소창에 아래 URL을 입력합니다(`<BOT_TOKEN>`을 1단계에서 받은 값으로 교체).
+   ```
+   https://api.telegram.org/bot<BOT_TOKEN>/getUpdates
+   ```
+2. 응답 JSON에서 `"chat":{"id": ... }` 항목을 찾습니다. 이 숫자가 **Chat ID**입니다.
+   - 개인 대화의 경우 양수(예: `123456789`)입니다.
+   - 그룹 대화의 경우 보통 음수(예: `-1001234567890`)입니다. **`-` 부호까지 포함해서
+     입력해야 합니다.**
+3. 결과가 `{"ok":true,"result":[]}`처럼 비어 있다면 2단계(먼저 메시지 보내기)를
+   빠뜨린 것이니 메시지를 보낸 뒤 새로고침합니다.
+
+**4단계. 앱에 입력**
+
+1. GUI 앱의 "Notifications" 패널에서 "Enable Telegram"을 체크합니다.
+2. "Bot Token"에 1단계 값을, "Chat ID"에 3단계 값을 입력합니다(입력창을 벗어나면
+   자동으로 `notify_config.json`에 저장됩니다).
+3. "Send Test Notification" 버튼으로 정상 수신되는지 확인합니다.
+
+### 13-2. Slack 연동 가이드 (Incoming Webhook)
+
+**1단계. Slack App 생성**
+
+1. [https://api.slack.com/apps](https://api.slack.com/apps) 접속 후 로그인합니다.
+2. "Create New App" → "From scratch"를 선택합니다.
+3. App Name(예: `Monitoring Alert Bot`)을 입력하고, 알림을 연동할 Workspace를 선택한 뒤
+   "Create App"을 클릭합니다.
+
+**2단계. Incoming Webhook 활성화 및 채널 선택**
+
+1. 좌측 메뉴에서 "Incoming Webhooks"를 클릭합니다.
+2. 우측 상단의 토글을 켜서 "Activate Incoming Webhooks"를 활성화합니다.
+3. 페이지 하단의 "Add New Webhook to Workspace" 버튼을 클릭합니다.
+4. 알림을 받을 채널(예: `#작업알림`)을 선택하고 "허용"을 클릭합니다.
+5. 생성된 **Webhook URL**을 복사합니다. 아래와 같은 형태입니다.
+   ```
+   https://hooks.slack.com/services/T000/B000/XXXXXXXXXXXXXXXXXXXXXXXX
+   ```
+
+**3단계. 앱에 입력**
+
+1. GUI 앱의 "Notifications" 패널에서 "Enable Slack"을 체크합니다.
+2. "Webhook URL"에 2단계에서 복사한 URL을 입력합니다(입력창을 벗어나면 자동으로
+   `notify_config.json`에 저장됩니다).
+3. "Send Test Notification" 버튼으로 선택한 채널에 테스트 메시지가 오는지 확인합니다.
+
+다른 채널로 바꾸고 싶다면 "Incoming Webhooks" 페이지에서 새 Webhook을 채널별로
+추가로 발급받아 URL만 교체하면 됩니다(채널마다 URL이 다릅니다).
+
+### 13-3. 연동 확인 및 문제 해결
+
+"Send Test Notification" 버튼을 누르면 활성화된 채널로 즉시 테스트 메시지를 보내고
+성공/실패 결과를 창으로 보여줍니다. 실패 시 아래 오류 메시지를 참고해 원인을 확인하세요.
+
+| 오류 메시지 | 원인 | 해결 방법 |
+|---|---|---|
+| 텔레그램 `HTTP 404` | Bot Token이 잘못됨 | BotFather에서 발급받은 토큰을 다시 정확히 복사 |
+| 텔레그램 `HTTP 400: chat not found` | Chat ID가 잘못됨, 또는 봇에게 먼저 메시지를 보내지 않음 | 13-1의 2~3단계를 다시 진행 |
+| Slack `HTTP 404: no_service` | Webhook URL이 잘못되었거나 삭제됨 | Slack App 설정에서 Webhook URL을 다시 확인/재발급 |
+| `bot_token 또는 chat_id가 설정되지 않았습니다` | 입력값이 비어 있음 | GUI에서 값을 입력했는지, 체크박스가 켜져 있는지 확인 |
+
+**전송 실패 시 동작**: DONE 감지로 인한 실제 알림 전송은 카메라 프레임 처리를 막지
+않도록 별도 스레드에서 이루어지며, 네트워크 오류 등으로 실패하면 짧은 간격을 두고
+최대 3회까지 자동 재시도합니다. 재시도가 모두 실패해도 콘솔/사운드/toast 등 다른
+알림 채널에는 영향을 주지 않습니다.
+
+**보안 주의사항**: Bot Token과 Webhook URL은 비밀번호와 동일하게 취급해야 합니다.
+이 값을 아는 사람은 누구나 해당 봇/채널로 메시지를 보낼 수 있습니다. 유출이 의심되면
+텔레그램은 `@BotFather`의 `/revoke` 명령으로, Slack은 App 설정의 Webhook 삭제/재발급
+기능으로 즉시 무효화할 수 있습니다.
+
+## 14. 테스트 절차 (권장)
 
 1. `python main.py` 실행 후 카메라가 정상적으로 열리는지 확인합니다.
    (오류 발생 시 `camera_index`를 바꿔가며 재시도)
@@ -256,7 +360,7 @@ DONE이 감지되면 그 시점의 타임스탬프(`YYYY-MM-DD HH:MM:SS`)가 함
 7. 진행 창을 다시 띄운 뒤 `s` 키로 재시작하여(또는 `b`로 원하는 시점의 baseline을 미리
    지정한 뒤 `s`로 시작하여) 반복 테스트하고, 오탐/미탐 여부에 따라 threshold 값을 조정합니다.
 
-## 14. exe 패키징 (선택, Windows)
+## 15. exe 패키징 (선택, Windows)
 
 Windows에서 Python 설치 없이 배포하고 싶다면 PyInstaller로 단일 실행 파일을 만들 수 있습니다.
 
@@ -271,10 +375,12 @@ pyinstaller --noconfirm --onefile --console --name MonitorAppCLI main.py
 ```
 
 빌드 후 `dist/` 폴더의 실행 파일과 함께 `config.json`, `notify.wav`를 같은 폴더에
-두어야 합니다(코드에서 실행 파일 기준 상대 경로로 찾습니다). PySide6/OpenCV는
-용량이 크므로(수백 MB) 빌드 시간이 다소 걸릴 수 있습니다.
+두어야 합니다(코드에서 실행 파일 기준 상대 경로로 찾습니다). `notify_config.json`은
+텔레그램/Slack 연동 정보가 없으면 최초 실행 시 빈 값으로 자동 생성되므로 미리
+준비해두지 않아도 되지만, 이미 설정해둔 파일이 있다면 함께 복사하면 됩니다.
+PySide6/OpenCV는 용량이 크므로(수백 MB) 빌드 시간이 다소 걸릴 수 있습니다.
 
-## 15. 바탕화면 바로가기로 실행 (Windows, Python/venv가 이미 설치된 경우)
+## 16. 바탕화면 바로가기로 실행 (Windows, Python/venv가 이미 설치된 경우)
 
 대상 PC에 이미 `venv`가 만들어져 있고 `pip install -r requirements.txt`까지
 끝난 상태라면, PyInstaller 없이 바로가기만으로 일반 사용자가 더블클릭으로
@@ -301,7 +407,7 @@ pyinstaller --noconfirm --onefile --console --name MonitorAppCLI main.py
 메시지를 띄우고 종료하므로, 새 PC에 배포할 때는 먼저 "1. 설치 방법"대로
 `venv` 생성과 `pip install`을 한 번 해두어야 합니다.
 
-## 16. macOS에서 더블클릭 실행
+## 17. macOS에서 더블클릭 실행
 
 macOS에서도 Windows의 `.bat`와 같은 역할을 하는 `.command` 스크립트를 제공합니다
 (대상 Mac에 `venv` 생성 + `pip install -r requirements.txt`가 이미 되어 있다는

@@ -22,7 +22,7 @@ from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QWidget, QLabel, QPushButton,
     QVBoxLayout, QHBoxLayout, QFormLayout, QCheckBox, QMessageBox, QGroupBox,
-    QDoubleSpinBox, QSpinBox, QSizePolicy,
+    QDoubleSpinBox, QSpinBox, QSizePolicy, QLineEdit,
 )
 
 
@@ -102,6 +102,7 @@ class MainWindow(QMainWindow):
             baseline_meta_path=config_module.BASELINE_META_PATH,
         )
         self.notifier = Notifier()
+        self.notify_config = config_module.load_notify_config()
 
         try:
             self.camera.open()
@@ -202,6 +203,46 @@ class MainWindow(QMainWindow):
         threshold_layout.addRow("stable_frames_required", self.spin_stable_frames)
 
         panel.addWidget(threshold_group)
+
+        notify_group = QGroupBox("Notifications (Telegram / Slack)")
+        notify_layout = QVBoxLayout(notify_group)
+
+        self.chk_telegram_enabled = QCheckBox("Enable Telegram")
+        self.chk_telegram_enabled.setChecked(self.notify_config["telegram"]["enabled"])
+        self.chk_telegram_enabled.stateChanged.connect(self._on_telegram_enabled_changed)
+        notify_layout.addWidget(self.chk_telegram_enabled)
+
+        telegram_form = QFormLayout()
+        self.edit_telegram_token = QLineEdit(self.notify_config["telegram"]["bot_token"])
+        self.edit_telegram_token.setEchoMode(QLineEdit.Password)
+        self.edit_telegram_token.setPlaceholderText("123456:ABC-DEF...")
+        self.edit_telegram_token.editingFinished.connect(self._on_telegram_token_changed)
+        telegram_form.addRow("Bot Token", self.edit_telegram_token)
+
+        self.edit_telegram_chat_id = QLineEdit(self.notify_config["telegram"]["chat_id"])
+        self.edit_telegram_chat_id.setPlaceholderText("123456789")
+        self.edit_telegram_chat_id.editingFinished.connect(self._on_telegram_chat_id_changed)
+        telegram_form.addRow("Chat ID", self.edit_telegram_chat_id)
+        notify_layout.addLayout(telegram_form)
+
+        self.chk_slack_enabled = QCheckBox("Enable Slack")
+        self.chk_slack_enabled.setChecked(self.notify_config["slack"]["enabled"])
+        self.chk_slack_enabled.stateChanged.connect(self._on_slack_enabled_changed)
+        notify_layout.addWidget(self.chk_slack_enabled)
+
+        slack_form = QFormLayout()
+        self.edit_slack_webhook = QLineEdit(self.notify_config["slack"]["webhook_url"])
+        self.edit_slack_webhook.setEchoMode(QLineEdit.Password)
+        self.edit_slack_webhook.setPlaceholderText("https://hooks.slack.com/services/...")
+        self.edit_slack_webhook.editingFinished.connect(self._on_slack_webhook_changed)
+        slack_form.addRow("Webhook URL", self.edit_slack_webhook)
+        notify_layout.addLayout(slack_form)
+
+        self.btn_test_notify = QPushButton("Send Test Notification")
+        self.btn_test_notify.clicked.connect(self._handle_test_notify)
+        notify_layout.addWidget(self.btn_test_notify)
+
+        panel.addWidget(notify_group)
 
         status_group = QGroupBox("Status")
         status_layout = QVBoxLayout(status_group)
@@ -416,6 +457,49 @@ class MainWindow(QMainWindow):
         self.detector.stable_frames_required = value
         self.config["stable_frames_required"] = value
         config_module.save_config(self.config)
+
+    # ---------- 텔레그램 / Slack 연동 설정 ----------
+
+    def _on_telegram_enabled_changed(self, state):
+        self.notify_config["telegram"]["enabled"] = bool(state)
+        config_module.save_notify_config(self.notify_config)
+
+    def _on_telegram_token_changed(self):
+        self.notify_config["telegram"]["bot_token"] = self.edit_telegram_token.text().strip()
+        config_module.save_notify_config(self.notify_config)
+
+    def _on_telegram_chat_id_changed(self):
+        self.notify_config["telegram"]["chat_id"] = self.edit_telegram_chat_id.text().strip()
+        config_module.save_notify_config(self.notify_config)
+
+    def _on_slack_enabled_changed(self, state):
+        self.notify_config["slack"]["enabled"] = bool(state)
+        config_module.save_notify_config(self.notify_config)
+
+    def _on_slack_webhook_changed(self):
+        self.notify_config["slack"]["webhook_url"] = self.edit_slack_webhook.text().strip()
+        config_module.save_notify_config(self.notify_config)
+
+    def _handle_test_notify(self):
+        if not self.notify_config["telegram"]["enabled"] and not self.notify_config["slack"]["enabled"]:
+            QMessageBox.information(self, "No Channel Enabled", "Enable Telegram or Slack first.")
+            return
+
+        self.btn_test_notify.setEnabled(False)
+        self.btn_test_notify.setText("Sending...")
+        QApplication.processEvents()
+        try:
+            results = self.notifier.test_connection()
+        finally:
+            self.btn_test_notify.setEnabled(True)
+            self.btn_test_notify.setText("Send Test Notification")
+
+        if not results:
+            QMessageBox.information(self, "Test Notification Result", "No channel enabled.")
+            return
+
+        lines = [f"{channel}: {'OK' if ok else f'FAILED ({err})'}" for channel, (ok, err) in results.items()]
+        QMessageBox.information(self, "Test Notification Result", "\n".join(lines))
 
     # ---------- 키보드 단축키 (CLI와 동일하게 유지) ----------
 
